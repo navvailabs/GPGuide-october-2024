@@ -43,7 +43,7 @@ const GPCarePlan = ({
             alliedHealth,
             goals,
         };
-        const webhookUrl = 'https://n8n.srv1072529.hstgr.cloud/webhook/Careplan';
+        const webhookUrl = '/api/webhook/Careplan';
 
         try {
             const response = await axios.post(webhookUrl, payload);

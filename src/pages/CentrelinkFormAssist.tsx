@@ -103,7 +103,7 @@ const CentrelinkFormAssist = () => {
             treatmentPlan,
         };
 
-        const webhookUrl = 'https://n8n.srv1072529.hstgr.cloud/webhook/2974a87a-53fe-4402-9316-ad2c4d500d18';
+        const webhookUrl = '/api/webhook/2974a87a-53fe-4402-9316-ad2c4d500d18';
 
         try {
             const response = await axios.post(webhookUrl, payload);
