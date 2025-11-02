@@ -1,15 +1,26 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Dot } from 'lucide-react';
+import { Check, Dot, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GradientHeading } from '@/components/ui/GradientHeading';
 import { Description } from '@/components/ui/Description';
+import { useUser } from '@clerk/clerk-react';
+import { useNavigate } from 'react-router-dom';
+import { getStripe, createCheckoutSession } from '@/lib/stripe';
+import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
 
 const Pricing = () => {
+    const { user } = useUser();
+    const navigate = useNavigate();
+    const { subscription, isLoading: isSubscriptionLoading } = useSubscriptionContext();
+    const [loadingPriceId, setLoadingPriceId] = useState<string | null>(null);
+
     const plans = [
         {
             name: 'Basic Plan',
             price: '$19.99',
             salePrice: '$7.99',
+            priceId: import.meta.env.VITE_STRIPE_BASIC_PLAN_PRICE_ID,
             billing: '/week',
             description: 'Perfect for Individual GPs',
             features: [
@@ -31,6 +42,7 @@ const Pricing = () => {
             name: 'Professional Plan',
             price: '$29.99',
             salePrice: '$14.99',
+            priceId: import.meta.env.VITE_STRIPE_PRO_PLAN_PRICE_ID,
             billing: '/week',
             description: 'Complete Practice Transformation',
             features: [
@@ -51,6 +63,30 @@ const Pricing = () => {
             disclaimer: 'Promotional price for first month. After one month, payment will resume at the regular weekly price of $29.99.'
         },
     ];
+
+    const handleSubscribe = async (priceId: string) => {
+        if (!user) {
+            navigate('/sign-in');
+            return;
+        }
+        setLoadingPriceId(priceId);
+        try {
+            const { sessionId } = await createCheckoutSession(priceId);
+            const stripe = await getStripe();
+            if (stripe) {
+                await stripe.redirectToCheckout({ sessionId });
+            }
+        } catch (error) {
+            console.error('Error creating checkout session:', error);
+            alert((error as Error).message || 'An error occurred. Please try again.');
+        } finally {
+            setLoadingPriceId(null);
+        }
+    };
+
+    const isSubscribedToPlan = (priceId: string) => {
+        return subscription?.price_id === priceId && (subscription.status === 'active' || subscription.status === 'trialing');
+    };
 
     return (
         <section id="pricing" className="py-20 sm:py-24 text-brand-text">
@@ -151,14 +187,25 @@ const Pricing = () => {
                                         whileHover={{ scale: 1.03, y: -2 }}
                                         whileTap={{ scale: 0.98 }}
                                         transition={{ type: "spring", stiffness: 400, damping: 15 }}
+                                        onClick={() => handleSubscribe(plan.priceId)}
+                                        disabled={isSubscriptionLoading || !!loadingPriceId || isSubscribedToPlan(plan.priceId)}
                                         className={cn(
-                                            "w-full py-3 px-6 rounded-full font-bold text-lg transition-all duration-300",
-                                            plan.isPopular
-                                                ? 'bg-brand-accent text-brand-bg shadow-lg hover:shadow-xl'
-                                                : 'border-2 border-brand-text text-brand-text hover:bg-brand-text hover:text-brand-bg'
+                                            "w-full py-3 px-6 rounded-full font-bold text-lg transition-all duration-300 flex items-center justify-center",
+                                            isSubscribedToPlan(plan.priceId)
+                                                ? 'bg-green-500 text-white cursor-default'
+                                                : plan.isPopular
+                                                    ? 'bg-brand-accent text-brand-bg shadow-lg hover:shadow-xl'
+                                                    : 'border-2 border-brand-text text-brand-text hover:bg-brand-text hover:text-brand-bg',
+                                            (loadingPriceId || isSubscriptionLoading) && 'opacity-50 cursor-not-allowed'
                                         )}
                                     >
-                                        {plan.cta}
+                                        {loadingPriceId === plan.priceId ? (
+                                            <Loader2 className="h-6 w-6 animate-spin" />
+                                        ) : isSubscribedToPlan(plan.priceId) ? (
+                                            'Current Plan'
+                                        ) : (
+                                            plan.cta
+                                        )}
                                     </motion.button>
                                     <div className="mt-4 text-center text-sm text-brand-text-muted bg-brand-bg p-3 rounded-xl border border-brand-border">
                                         <p className="font-semibold text-brand-text">{plan.roi}</p>

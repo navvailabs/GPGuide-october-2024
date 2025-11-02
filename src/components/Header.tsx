@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Home, ChevronDown } from 'lucide-react';
+import { Menu, X, Home, ChevronDown, Settings, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/ui/Logo';
 import { useTheme } from '@/contexts/ThemeContext';
+import { SignedIn, SignedOut, UserButton, useUser } from '@clerk/clerk-react';
+import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
+import { createPortalSession } from '@/lib/stripe';
 
 interface HeaderProps {
   variant?: 'default' | 'transparent';
@@ -14,12 +17,13 @@ const Header = ({ variant = 'default' }: HeaderProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
   const { theme } = useTheme();
+  const { subscription, isLoading: isSubscriptionLoading } = useSubscriptionContext();
+  const [isPortalLoading, setIsPortalLoading] = useState(false);
 
   const navItems = [
     { name: 'Features', href: '/#features' },
     { name: 'Pricing', href: '/#pricing' },
     { name: 'Testimonials', href: '/#testimonials' },
-    { name: 'Care Suite', href: '/gp-care-plan-generator' },
   ];
 
   const isHomePage = location.pathname === '/';
@@ -36,6 +40,78 @@ const Header = ({ variant = 'default' }: HeaderProps) => {
     if (isOpen) {
       setIsOpen(false);
     }
+  };
+
+  const handleManageSubscription = async () => {
+    setIsPortalLoading(true);
+    try {
+      const { url } = await createPortalSession();
+      window.location.href = url;
+    } catch (error) {
+      console.error(error);
+      alert((error as Error).message || 'Could not open subscription management.');
+    } finally {
+      setIsPortalLoading(false);
+    }
+  };
+
+  const AuthNav = () => {
+    const { isLoaded } = useUser();
+
+    if (!isLoaded) {
+      return <div className="h-10 w-24 bg-gray-200 dark:bg-white/10 rounded-lg animate-pulse" />;
+    }
+
+    const hasActiveSubscription = subscription?.status === 'active' || subscription?.status === 'trialing';
+
+    return (
+      <>
+        <SignedOut>
+          <Link
+            to="/sign-in"
+            className={cn(
+              "px-5 py-2 text-sm font-semibold rounded-lg shadow-md transition-all duration-300",
+              theme === 'light'
+                ? 'bg-gray-900 text-white hover:bg-gray-700'
+                : 'bg-white text-black hover:bg-gray-200'
+            )}
+          >
+            Login
+          </Link>
+        </SignedOut>
+        <SignedIn>
+          <div className="flex items-center gap-4">
+            {hasActiveSubscription && (
+              <button
+                onClick={handleManageSubscription}
+                disabled={isPortalLoading}
+                className={cn(
+                  "px-4 py-2 text-sm font-semibold rounded-lg shadow-md transition-all duration-300 flex items-center gap-2",
+                  theme === 'light'
+                    ? 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                    : 'bg-gray-700 text-white hover:bg-gray-600'
+                )}
+              >
+                {isPortalLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Settings className="h-4 w-4" />}
+                Manage
+              </button>
+            )}
+            <Link
+              to="/gp-care-plan-generator"
+              className={cn(
+                "px-4 py-2 text-sm font-semibold rounded-lg shadow-md transition-all duration-300",
+                theme === 'light'
+                  ? 'bg-gray-900 text-white hover:bg-gray-700'
+                  : 'bg-white text-black hover:bg-gray-200'
+              )}
+            >
+              Dashboard
+            </Link>
+            <UserButton afterSignOutUrl="/" />
+          </div>
+        </SignedIn>
+      </>
+    );
   };
 
   return (
@@ -69,24 +145,13 @@ const Header = ({ variant = 'default' }: HeaderProps) => {
                   )}
                 >
                   {item.name}
-                  {item.name !== 'Care Suite' && <ChevronDown size={14} className={cn(theme === 'light' ? 'text-gray-500' : 'text-gray-400')} />}
+                  <ChevronDown size={14} className={cn(theme === 'light' ? 'text-gray-500' : 'text-gray-400')} />
                 </Link>
               ))}
             </nav>
 
             <div className="hidden md:flex flex-shrink-0">
-              <Link
-                to="/#pricing"
-                onClick={(e) => handleScrollLink(e, "/#pricing")}
-                className={cn(
-                  "px-5 py-2 text-sm font-semibold rounded-lg shadow-md transition-all duration-300",
-                  theme === 'light'
-                    ? 'bg-gray-900 text-white hover:bg-gray-700'
-                    : 'bg-white text-black hover:bg-gray-200'
-                )}
-              >
-                Get Started
-              </Link>
+              <AuthNav />
             </div>
 
             <div className="md:hidden">
@@ -146,18 +211,9 @@ const Header = ({ variant = 'default' }: HeaderProps) => {
                     {item.name}
                   </Link>
               ))}
-              <Link 
-                to="/#pricing" 
-                onClick={(e) => handleScrollLink(e, "/#pricing")}
-                className={cn(
-                  "w-full mt-4 inline-flex items-center justify-center px-6 py-3 text-sm font-semibold rounded-lg shadow-md transition-all duration-300",
-                  theme === 'light'
-                    ? 'bg-gray-900 text-white hover:bg-gray-700'
-                    : 'bg-white text-black hover:bg-gray-200'
-                )}
-              >
-                Get Started
-              </Link>
+              <div className="w-full mt-4">
+                <AuthNav />
+              </div>
             </nav>
           </motion.div>
         )}

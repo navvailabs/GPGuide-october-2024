@@ -1,6 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
+import { SignedIn, SignedOut, RedirectToSignIn } from '@clerk/clerk-react';
 import HomePage from './pages/Home';
-import LoginPage from './pages/Login';
 import CarePlanSuite from './pages/CarePlanSuite';
 import { BrightnessProvider } from './contexts/BrightnessContext';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -13,31 +13,47 @@ import RefundPolicy from './pages/RefundPolicy';
 import AboutPage from './pages/About';
 import MissionPage from './pages/Mission';
 import SecurityCompliancePage from './pages/SecurityCompliance';
+import SignInPage from './pages/SignInPage';
+import SignUpPage from './pages/SignUpPage';
+import { SubscriptionProvider } from './contexts/SubscriptionContext';
+import ProtectedRoute from './components/auth/ProtectedRoute';
 
 function App() {
   return (
     <BrightnessProvider>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route 
-          path="/gp-care-plan-generator" 
-          element={
-            <ThemeProvider>
-              <CarePlanSuite />
-            </ThemeProvider>
-          } 
-        />
-        <Route path="/help-center" element={<HelpCenter />} />
-        <Route path="/contact-support" element={<ContactSupport />} />
-        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-        <Route path="/terms-of-service" element={<TermsOfService />} />
-        <Route path="/medical-disclaimer" element={<MedicalDisclaimer />} />
-        <Route path="/refund-policy" element={<RefundPolicy />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/mission" element={<MissionPage />} />
-        <Route path="/security-compliance" element={<SecurityCompliancePage />} />
-      </Routes>
+      <SubscriptionProvider>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/sign-in/*" element={<SignInPage />} />
+          <Route path="/sign-up/*" element={<SignUpPage />} />
+          <Route 
+            path="/gp-care-plan-generator" 
+            element={
+              <>
+                <SignedIn>
+                  <ProtectedRoute>
+                    <ThemeProvider>
+                      <CarePlanSuite />
+                    </ThemeProvider>
+                  </ProtectedRoute>
+                </SignedIn>
+                <SignedOut>
+                  <RedirectToSignIn />
+                </SignedOut>
+              </>
+            } 
+          />
+          <Route path="/help-center" element={<HelpCenter />} />
+          <Route path="/contact-support" element={<ContactSupport />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+          <Route path="/terms-of-service" element={<TermsOfService />} />
+          <Route path="/medical-disclaimer" element={<MedicalDisclaimer />} />
+          <Route path="/refund-policy" element={<RefundPolicy />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/mission" element={<MissionPage />} />
+          <Route path="/security-compliance" element={<SecurityCompliancePage />} />
+        </Routes>
+      </SubscriptionProvider>
     </BrightnessProvider>
   );
 }
